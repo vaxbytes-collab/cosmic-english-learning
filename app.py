@@ -14,7 +14,9 @@ from crawler import sync_site
 DATA_DIR = Path(os.getenv("MIRROR_DIR", "/var/data"))
 SITE_DIR = DATA_DIR / "site"
 STATUS_FILE = DATA_DIR / "status.json"
-DASHBOARD_FILE = Path(__file__).parent / "static" / "dashboard.html"
+STATIC_DIR = Path(__file__).parent / "static"
+DASHBOARD_FILE = STATIC_DIR / "dashboard.html"
+DASHBOARD_CSS = STATIC_DIR / "dashboard.css"
 SOURCE_URL = os.getenv(
     "SOURCE_URL",
     "https://sites.google.com/view/cosmicenglishlearning/",
@@ -96,6 +98,11 @@ async def api_manifest():
 @app.get("/__mirror")
 async def mirror_dashboard():
     return FileResponse(DASHBOARD_FILE)
+
+
+@app.get("/__mirror-assets/dashboard.css")
+async def mirror_dashboard_css():
+    return FileResponse(DASHBOARD_CSS, media_type="text/css")
 
 
 @app.get("/")
