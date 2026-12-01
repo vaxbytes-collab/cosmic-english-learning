@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Cosmic Mirror — Recovery status</title>
+  <link rel="stylesheet" href="/__mirror-assets/dashboard.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Cosmic English Learning">
+        <span class="brand-mark">C</span>
+        <span>cosmic<span class="brand-light">/mirror</span></span>
+      </a>
+      <span class="live-pill"><i></i> recovery system</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">GOOGLE SITES RECOVERY</p>
+      <h1>Your learning space,<br><span>recovered.</span></h1>
+      <p class="lede">A local copy of Cosmic English Learning, rebuilt from the public pages and resources still available at the original address.</p>
+      <div class="actions">
+        <a class="button button-primary" href="/">Open recovered website <span>↗</span></a>
+        <a class="button button-quiet" href="/api/status">View status JSON</a>
+      </div>
+    </section>
+
+    <section class="status-card" aria-live="polite">
+      <div class="status-head">
+        <div>
+          <p class="eyebrow">MIRROR STATUS</p>
+          <h2 id="state">Checking system…</h2>
+        </div>
+        <span class="state-dot" id="state-dot"></span>
+      </div>
+      <p class="status-message" id="message">Waiting for the first recovery scan.</p>
+      <div class="metrics">
+        <div><strong id="pages">—</strong><span>pages scanned</span></div>
+        <div><strong id="assets">—</strong><span>assets saved</span></div>
+        <div><strong id="documents">—</strong><span>documents saved</span></div>
+        <div><strong id="duration">—</strong><span>last scan duration</span></div>
+      </div>
+      <div class="status-foot">
+        <span>Last scan <b id="last-scan">not yet completed</b></span>
+        <span>Automatic checks: every 60 seconds</span>
+      </div>
+    </section>
+
+    <section class="source-row">
+      <div>
+        <p class="eyebrow">ORIGINAL SOURCE</p>
+        <a href="https://sites.google.com/view/cosmicenglishlearning/" target="_blank" rel="noopener noreferrer">sites.google.com/view/cosmicenglishlearning ↗</a>
+      </div>
+      <div class="source-note">Only publicly accessible content can be recovered. Private, deleted, or unpublished material is not available to the mirror.</div>
+    </section>
+
+    <footer>
+      <span>COSMIC ENGLISH LEARNING</span>
+      <span>recovery mirror · built for preservation</span>
+    </footer>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    async function refreshStatus() {
+      try {
+        const response = await fetch('/api/status', { cache: 'no-store' });
+        const data = await response.json();
+        const state = data.state || 'unknown';
+        $('state').textContent = state === 'ok' ? 'Mirror is up to date' :
+          state === 'partial' ? 'Mirror updated with warnings' :
+          state === 'error' ? 'Recovery scan needs attention' : 'Recovery is starting';
+        $('state-dot').className = 'state-dot ' + state;
+        $('message').textContent = data.error || data.message ||
+          (data.errors && data.errors.length ? data.errors.length + ' page or resource issue(s) reported.' :
+          'The latest public-site scan completed.');
+        $('pages').textContent = data.pages_scanned ?? '—';
+        $('assets').textContent = data.assets_saved ?? '—';
+        $('documents').textContent = data.documents_saved ?? '—';
+        $('duration').textContent = data.duration_seconds != null ? data.duration_seconds + 's' : '—';
+        $('last-scan').textContent = data.last_scan ? new Date(data.last_scan).toLocaleString() : 'not yet completed';
+      } catch (_) {
+        $('state').textContent = 'Status unavailable';
+        $('message').textContent = 'The server is temporarily unreachable. Try refreshing in a moment.';
+        $('state-dot').className = 'state-dot error';
+      }
+    }
+    refreshStatus();
+    setInterval(refreshStatus, 30000);
+  </script>
+</body>
+</html>
