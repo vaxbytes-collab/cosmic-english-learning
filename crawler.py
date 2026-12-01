@@ -118,6 +118,7 @@ async def sync_site(source_url: str, data_dir: Path) -> None:
             )
 
         asset_map: dict[str, Path] = {}
+        css_assets: dict[Path, str] = {}
         document_map: dict[str, Path] = {}
         response_tasks: list[asyncio.Task] = []
         errors: list[dict] = []
@@ -159,6 +160,8 @@ async def sync_site(source_url: str, data_dir: Path) -> None:
                 relative = save_bytes(site_dir, "assets", response.url, body, content_type)
                 asset_map[canonical_url(response.url)] = relative
                 asset_map[canonical_url(request.url)] = relative
+                if content_type == "text/css":
+                    css_assets[relative] = canonical_url(response.url)
             except Exception:
                 # A failed third-party asset should not stop the page recovery.
                 return
@@ -197,14 +200,14 @@ async def sync_site(source_url: str, data_dir: Path) -> None:
             except Exception:
                 return None
 
-        def rewrite_css_value(value: str, current_file: Path) -> str:
-            pattern = re.compile(r"url\\((.*?)\\)", re.IGNORECASE)
+        def rewrite_css_value(value: str, current_file: Path, base_url: str) -> str:
+            pattern = re.compile(r"url\((.*?)\)", re.IGNORECASE)
 
             def replace(match):
-                raw = match.group(1).strip().strip("'\\\"")
+                raw = match.group(1).strip().strip("'").strip('"')
                 if not raw or raw.startswith(("data:", "#", "blob:")):
                     return match.group(0)
-                absolute = canonical_url(urljoin(source_url, raw))
+                absolute = canonical_url(urljoin(base_url, raw))
                 local = asset_map.get(absolute)
                 if local:
                     return f"url('{relative_link(current_file, local)}')"
@@ -331,7 +334,7 @@ async def sync_site(source_url: str, data_dir: Path) -> None:
                                 tag["srcset"] = ", ".join(rewritten_candidates)
 
                             if tag.get("style"):
-                                tag["style"] = rewrite_css_value(tag["style"], local_page)
+                                tag["style"] = rewrite_css_value(tag["style"], local_page, url)
 
                         output = str(soup).encode("utf-8")
                         destination = site_dir / local_page
@@ -361,6 +364,18 @@ async def sync_site(source_url: str, data_dir: Path) -> None:
 
                 await settle_response_tasks()
                 await browser.close()
+
+            # Rewrite captured CSS references to local files wherever possible.
+            for relative, css_url in css_assets.items():
+                css_file = site_dir / relative
+                if not css_file.exists():
+                    continue
+                try:
+                    css_text = css_file.read_text(encoding="utf-8", errors="replace")
+                    rewritten_css = rewrite_css_value(css_text, relative, css_url)
+                    css_file.write_text(rewritten_css, encoding="utf-8")
+                except OSError:
+                    continue
 
             manifest = {
                 "source": source_url,
