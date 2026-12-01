@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: cosmic-english-learning
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: SOURCE_URL
+        value: https://sites.google.com/view/cosmicenglishlearning/
+      - key: MIRROR_DIR
+        value: /var/data
+      - key: SYNC_INTERVAL_SECONDS
+        value: "60"
+      - key: MAX_PAGES
+        value: "200"
+      - key: MAX_RESOURCE_MB
+        value: "20"
+    disk:
+      name: cosmic-english-data
+      mountPath: /var/data
+      sizeGB: 2
